@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14211b">
+  <title>雾林边境 · 即时战略</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="battlefield.css">
+  <script defer src="game.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="hud.js"></script>
+  <script defer src="ui.js"></script>
+</head>
+<body>
+  <main class="game-shell">
+    <div class="workspace"><section class="board" aria-label="战术地图">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark" aria-hidden="true">✥</div><div><h1>雾林边境</h1><p>FOGWOOD FRONTIER</p></div></div>
+      <div class="clock"><span id="match-state">待命</span><strong id="time">00:00</strong></div>
+      <div class="top-actions"><button id="pause" class="btn soft">开始对局</button><button id="speed" class="btn" aria-pressed="false" aria-label="当前正常速度，点击切换二倍速">1×</button><button id="restart" class="btn">新开一局</button><button id="tuning-open" class="btn">调试</button></div>
+    </header>
+    <aside id="overview" hidden class="panel overview" aria-label="对局概况">
+        <section class="force-board" aria-label="兵力和物资看板">
+          <h2>兵力与物资</h2>
+          <div class="stats">
+            <div><span class="stat-label">♟ 兵力</span><strong id="population">200</strong><small id="active-troops">在队 200</small><small id="reserve-troops">待命 0</small></div>
+            <div><span class="stat-label">▣ 可用物资</span><strong id="supply">800</strong><small id="carried">随队 0</small></div>
+          </div>
+          <div class="supply-flow" aria-label="近期物资变化"><span id="supply-income" hidden></span><span id="supply-expense" hidden></span></div>
+        </section>
+        <section hidden class="objective">
+          <div class="objective-icon" aria-hidden="true">⚑</div>
+          <div><h2>夺取敌方领地</h2><p>占领对手最后一块领地即获胜</p></div>
+        </section>
+        <section class="sidebar-section territories">
+          <div class="section-heading"><h2>地块控制</h2><span id="territory-count"></span></div>
+          <div class="territory-bar tile-bar" aria-hidden="true"><span class="owned" id="tile-bar-owned"></span><span class="enemy" id="tile-bar-enemy"></span><span id="tile-bar-rest"></span></div>
+          <div class="tile-summary"><span>已知敌占 <strong id="tile-enemy">0</strong></span><span>未探明 <strong id="tile-unknown">0</strong></span><span>占领中 <strong id="tile-claiming">0</strong></span></div>
+        </section>
+        <section class="expedition-card">
+          <div class="section-heading"><h2>公开物资点</h2><span aria-hidden="true">✦</span></div>
+          <strong id="target-name">6 处地点</strong><p id="target-detail">途经自动装货 · 下轮刷新 35 秒</p>
+        </section>
+      </aside>
+
+        <div class="mission"><i></i><div><small>当前目标</small><strong>夺取敌方最后一块领地</strong></div></div>
+        <div class="hud-stock"><span>兵力 <b id="hud-pop"></b></span><span>物资 <b id="hud-supply"></b></span></div>
+        <nav class="command-rail" aria-label="战场指挥">
+          <button id="open-overview" aria-controls="overview" aria-expanded="false" class="orb">军情</button>
+          <button id="open-orders" aria-controls="orders" aria-expanded="false" class="orb">调度</button>
+          <button id="terrain-open" class="orb">地形</button>
+        </nav>
+        <div class="map-tools" aria-label="地图操作">
+          <button id="zoom-out" class="orb" aria-label="缩小地图">缩小</button>
+          <button id="zoom-fit" class="orb">全图</button>
+          <button id="zoom-in" class="orb" aria-label="放大地图">放大</button>
+        </div>
+        <div class="map-seal" aria-hidden="true"><small>N</small><i></i></div>
+        <div class="map-index"><strong>边境战区</strong><span id="map-meta"></span></div>
+        <canvas id="map" tabindex="0" aria-label="六角地图。方向键切换地格，回车确认。"></canvas>
+        <div class="map-dock" id="map-dock" hidden>
+          <div class="dock-heading"><div><strong id="dock-title"></strong><span id="dock-detail"></span></div><button id="dock-close" class="btn" aria-label="关闭地图指令">×</button></div>
+          <div id="dock-actions" class="dock-actions"></div>
+        </div>
+        <div id="result" class="result" hidden><strong id="result-title"></strong><p id="result-copy"></p><button id="replay" class="btn accent">再开一局</button></div>
+        <div class="board-footer"><div class="legend"><span><i class="friendly"></i>己方</span><span><i class="hostile"></i>对手</span><span><i class="unclaimed"></i>中立</span><span><i class="hunt"></i>渔猎</span><span><i class="slope"></i>坡道</span><span><i class="cliff"></i>断崖</span></div><p id="map-hint">点小队，再点目的地 · 点空地可建造</p></div>
+      <aside id="orders" hidden class="panel orders" aria-label="调度面板">
+        <section>
+          <div class="section-heading"><h2>队伍调度</h2><span id="team-badge">1 / 1 支队伍</span></div>
+          <div class="team-tabs" id="teams" aria-label="切换队伍"></div>
+          <div class="team-detail"><span class="team-name" id="team-name">未选中小队</span><span id="team-status"></span><div id="team-location"></div></div>
+          <p>留下的无英雄部队原地待命，英雄队伍经过自动收编。每座英雄殿建成后仅可选择一名英雄；固定驻守人口不会被带走。</p>
+        </section>
+        <section class="build-section">
+          <div class="section-heading"><h2>设施进度</h2><span id="site-count"></span></div>
+          <div id="sites" class="sites"></div>
+        </section>
+        <section class="reports"><div class="section-heading"><h2>战况</h2></div><div id="reports" role="log" aria-live="polite"></div></section>
+      </aside>
+      </section>
+    </div>
+  </main>
+  <dialog id="terrain-guide" class="tuning terrain-guide" aria-labelledby="terrain-title">
+    <header class="tuning-header">
+      <h2 id="terrain-title">地形与通行</h2>
+      <button type="button" id="terrain-close" class="btn" aria-label="关闭地形图鉴">×</button>
+    </header>
+    <ul id="terrain-list" class="terrain-list"></ul>
+    <section class="hero-guide">
+      <strong>英雄与驻守</strong>
+      <p>开局拥有一名战士。建造英雄殿（400 物资 / 20 秒），完工后从四类英雄中免费立即选择一名，每座仅一次，易手也不会重置。完工的英雄殿也能接收运回的物资，载货队自动选择行军耗时最近的己方基地或英雄殿。英雄优先带领本格无英雄队伍；否则用多余待命人口组建独立队伍。每支队伍只有一名英雄，不会把新英雄加入已有英雄队伍。没有合适部队时英雄驻殿等待，名额仍已使用。</p>
+      <p>战士：每 10 秒增加兵力。法师：攻击 2 格内已发现的敌军。匠人：提高占领速度。游侠：提高行军速度。能力随带兵人数增强，部队详情显示当前效果。</p>
+      <p>占地时留下地形要求的固定人口，部队至少保留 1 人。驻守不足的地块为中立且不产人口。分队会留下半数士兵和超出运力的货物，英雄留在原队；驻地部队不能移动、占领、攻击、施工或收集物资。有英雄的己方队伍经过时自动收编，保留行军路线；原队先离开再返回才会收回刚留下的士兵。最低固定驻军始终保留。两支英雄队伍即使同格也各自独立，没有合队功能。</p>
+    </section>
+    <div class="terrain-elevation">
+      <strong>高度 1、2、3</strong>
+      <p>相邻地块同高或相差 1 级都可双向通行。绿色边线是坡道，1 和 3 之间的橙色虚线是断崖，小队会自动绕行。</p>
+    </div>
+  </dialog>
+  <dialog id="tuning" class="tuning" aria-labelledby="tuning-title">
+    <form id="tuning-form">
+      <header class="tuning-header">
+        <div><h2 id="tuning-title">对局调试</h2><p>应用后重新开局。用相同的地图种子对比参数。</p></div>
+        <button type="button" id="tuning-close" class="btn" aria-label="关闭调试">×</button>
+      </header>
+      <div class="tuning-fields" id="tuning-fields"></div>
+      <footer class="tuning-footer">
+        <button type="button" id="tuning-defaults" class="btn">恢复默认</button>
+        <button type="submit" class="btn accent">应用并开局</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>
