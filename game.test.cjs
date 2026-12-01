@@ -118,6 +118,24 @@ test('artisans capture faster, rangers traverse the same route faster',()=>{
   assert.ok(rules.remainingTravelTime(fast,fast.squads[0])<rules.remainingTravelTime(base,base.squads[0]));
 });
 
+test('a shared hex throttles passing troops while a lone army keeps terrain speed',()=>{
+  function traverse(second) {
+    const game=rules.createGame(9,{tileThroughput:40});
+    const home=game.tiles[game.squads[0].tile];
+    const to=home.neighbors.find(id=>rules.route(game,home.id,id)?.path.length===1);
+    game.tiles[to].terrain='meadow';
+    for(const s of game.squads.slice(0,second?2:1)) {
+      s.people=Array(100).fill(rules.TROOP_HP);
+      s.tile=home.id;
+      s.path=[to];s.pace=0;s.retreatingFrom=null;
+    }
+    if(second) game.squads[1].side='player';
+    return rules.remainingTravelTime(game,game.squads[0]);
+  }
+  assert.equal(traverse(false),3.8);
+  assert.equal(traverse(true),5);
+});
+
 test('mages attack detected enemies two hexes away but cannot shoot hidden forest units',()=>{
   for(const hidden of [false,true]) {
     const {game,squad,tile}=setup('mage',100);

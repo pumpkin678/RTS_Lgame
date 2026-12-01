@@ -18,7 +18,7 @@
     map: [
       ["radius","地图半径",7,5,9], ["startingTroops","开局兵力",200,1,1000],
       ["startingSupplies","开局物资",800,0,100000], ["captureSeconds","草地基准占领时间（秒）",6,1,60],
-      ["captureTroops","草地基准兵力",20,1,1000]
+      ["captureTroops","草地基准兵力",20,1,1000], ["tileThroughput","单格通行上限（人/秒）",60,10,500,5]
     ],
     economy: [
       ["recruitBatch","快速补兵人数",20,1,200], ["recruitInterval","快速补兵间隔（秒）",10,1,120],
@@ -585,24 +585,38 @@
     return game.squads.some(other => other.side !== squad.side && other.tile === squad.tile && other.people.length);
   }
 
-  function legDuration(game, squad) {
-    return travelTime(game,squad.retreatingFrom??squad.path[0])*(squad.fight?1.7:1)/(1+.25*heroPower(squad,"ranger"));
+  function enteringLoads(game) {
+    const loads = new Map();
+    for (const s of game.squads) {
+      if (!s.path.length) continue;
+      const next = s.retreatingFrom ?? s.path[0];
+      loads.set(next, (loads.get(next) ?? 0) + s.people.length);
+    }
+    return loads;
+  }
+
+  function legDuration(game, squad, loads) {
+    const next = squad.retreatingFrom ?? squad.path[0];
+    const base = travelTime(game,next)*(squad.fight?1.7:1)/(1+.25*heroPower(squad,"ranger"));
+    const incoming = loads ? (loads.get(next) ?? 0) : 0;
+    return Math.max(base, incoming/game.settings.tileThroughput);
   }
 
   function remainingTravelTime(game, squad) {
-    return legDuration(game,squad)*(squad.retreatingFrom?squad.pace:1-squad.pace);
+    return legDuration(game,squad,enteringLoads(game))*(squad.retreatingFrom?squad.pace:1-squad.pace);
   }
 
   function updateSquads(game,time) {
     for (const s of game.squads) s.fight = opposingAt(game,s);
     const stationary = [];
+    const loads = enteringLoads(game);
     for (const s of game.squads) {
       if (!s.path.length) {
         if (s.order) stationary.push(s);
         continue;
       }
       const retreating = Boolean(s.retreatingFrom);
-      s.pace += (retreating?-1:1)*time/legDuration(game,s);
+      s.pace += (retreating?-1:1)*time/legDuration(game,s,loads);
       if (retreating?s.pace>1e-6:s.pace<1-1e-6) continue;
       const tile=s.path.shift();
       if(tile!==s.tile) s.arrivedAt=game.time;
