@@ -130,8 +130,8 @@
     byId("tile-bar-rest").style.flexGrow=game.land.length-owned-enemy;
   }
 
-  function chooseTeam(id) {
-    window.FrontierHUD.close();
+  function chooseTeam(id,keepPanel=false) {
+    if(!keepPanel) window.FrontierHUD.close();
     const team=playerTeams().find(s => s.id===id);
     if(!team) return;
     if(view.selectedId===id) return closeDock();
@@ -151,13 +151,29 @@
     }
     for(const team of teams) {
       if(!teamButtons.has(team.id)) {
-        const button=makeButton("",() => chooseTeam(team.id));
+        const button=makeButton("",() => chooseTeam(team.id,true));
         byId("teams").append(button);
         teamButtons.set(team.id,button);
       }
       const btn=teamButtons.get(team.id);
-      const label=`${nameFor(team)} · ${rules.heroLabel(team)} · ${amount.format(team.people.length)}`;
-      if(btn.textContent!==label) btn.textContent=label;
+      const hero=team.heroes[0];
+      const type=hero?.type??"stationed";
+      if(btn.dataset.role!==type) {
+        btn.dataset.role=type;
+        const title=document.createElement("strong");
+        const detail=document.createElement("small");
+        const copy=document.createElement("span");
+        copy.className="hero-card-copy";
+        copy.append(title,detail);
+        btn.replaceChildren(copy);
+        if(hero) btn.prepend(HeroArt.portrait(type));
+      }
+      const name=hero?rules.HEROES[type].name:"驻地士兵";
+      const title=`${name} · ${amount.format(team.people.length)} 人`;
+      const subtitle=hero?`${nameFor(team)} · ${HeroArt.roles[type].name}`:`${nameFor(team)} · 等待带兵`;
+      if(btn.querySelector("strong").textContent!==title) btn.querySelector("strong").textContent=title;
+      if(btn.querySelector("small").textContent!==subtitle) btn.querySelector("small").textContent=subtitle;
+      btn.title=hero?`${rules.heroDetail(team)} · ${hero.hallId?"英雄殿 "+hero.hallId:"初始英雄"}`:"等待英雄带队";
       btn.setAttribute("aria-pressed",String(view.selectedId===team.id));
     }
     const team=squad();
@@ -194,7 +210,7 @@
   function facilityStatus(building) {
     if(building.construction) return `建造 ${Math.ceil(building.construction.remaining)} 秒`;
     if(building.type==="heroHall") return building.heroChoice?
-      `${rules.HEROES[building.heroChoice].name} · ${building.pendingHero?"已选择，驻殿等待部队或多余人口":"名额已使用"}`:"可立即选择 1 名英雄";
+      `${rules.HEROES[building.heroChoice].name} · ${building.pendingHero?"已选择，驻殿等待部队或多余人口":"已领兵"}`:"可立即选择 1 名英雄";
     if(building.upgrade) return `升级 ${Math.ceil(building.upgrade.remaining)} 秒`;
     if(rules.canTrain(building.type)) return trainingStatus(building);
     if(building.type==="tower") {
@@ -213,6 +229,48 @@
     view.focus=id;
     view.context="facility";
     renderPanel();
+  }
+
+  let hallSignature="";
+  function renderHeroHalls() {
+    const halls=game.land.filter(t=>t.owner==="player"&&t.building?.type==="heroHall");
+    const rows=halls.map(tile=>{
+      const b=tile.building;
+      const reason=rules.recruitHeroReason(game,"player",tile.id,"warrior");
+      const status=b.construction?facilityStatus(b):b.heroChoice?facilityStatus(b):reason||"可招募";
+      return {id:tile.id,status,available:!reason&&!game.winner};
+    });
+    const signature=JSON.stringify(rows);
+    if(signature===hallSignature) return;
+    hallSignature=signature;
+    setText("hall-count",`${rows.filter(r=>r.available).length} 处可招募`);
+    const roster=byId("hall-roster");
+    if(!rows.length) {
+      roster.textContent="在己方领地建造英雄殿，即可招募新英雄。";
+      return;
+    }
+    roster.replaceChildren(...rows.map(row=>{
+      const card=document.createElement("div");
+      card.className="hall-card";
+      const title=document.createElement("strong");
+      title.textContent=`英雄殿（${row.id}）`;
+      const status=document.createElement("small");
+      status.textContent=row.status;
+      card.append(title,status);
+      if(row.available) {
+        const choices=document.createElement("div");
+        choices.className="hall-choices";
+        for(const [type,hero] of Object.entries(rules.HEROES)) {
+          const button=makeButton(hero.name,()=>send("recruitHero",{to:row.id,hero:type},undefined,true));
+          button.title=hero.detail;
+          button.setAttribute("aria-label",`在英雄殿（${row.id}）招募${hero.name}`);
+          button.prepend(HeroArt.portrait(type));
+          choices.append(button);
+        }
+        card.append(choices);
+      }
+      return card;
+    }));
   }
 
   function renderSites() {
@@ -289,7 +347,7 @@
         detail+=` · ${facilityStatus(building)}`;
         actions=building.heroChoice?[]:Object.entries(rules.HEROES).map(([type,hero])=>{
           const reason=rules.recruitHeroReason(game,"player",tile.id,type);
-          return {label:`选择${hero.name}`,meta:reason||"免费立即获得 · 本殿仅可选择一次",title:hero.detail,disabled:reason,
+          return {heroType:type,label:`选择${hero.name}`,meta:reason||"免费立即获得 · 阵亡后可再招募",title:hero.detail,disabled:reason,
             run:()=>send("recruitHero",{to:tile.id,hero:type})};
         });
       }
@@ -327,6 +385,7 @@
       const button=makeButton(a.label,a.run,a.primary?"btn accent":"btn");
       const art={"留下部队":"split","哨塔":"tower","兵营":"recruit"}[a.label]??"upgrade";
       window.FrontierHUD.mark(button,art,a.label);
+      if(a.heroType) button.querySelector("i").replaceChildren(HeroArt.portrait(a.heroType));
       button.disabled=Boolean(a.disabled);
       if(a.title) button.title=a.title;
       if(a.rangePreview) {
@@ -391,6 +450,7 @@
     setText("hud-pop",byId("population").textContent);
     renderReports();
     renderSites();
+    renderHeroHalls();
     renderDock();
     setText("map-meta",`${Object.keys(game.tiles).length} 格 · 种子 ${game.seed}`);
     setState("zoom-out",view.zoom<=1);
@@ -416,7 +476,7 @@
     hint="";
   }
 
-  function send(type,extra={},failure="当前无法执行此指令") {
+  function send(type,extra={},failure="当前无法执行此指令",keepSelection=false) {
     const result=rules.command(game,"player",{type,id:view.selectedId,...extra});
     if(!result) {
       hint=failure;
@@ -426,6 +486,7 @@
     if(type==="move") view.orderMark={tile:extra.to,at:performance.now()};
     if(!game.time) paused=false;
     clearMapFeedback();
+    if(keepSelection) { renderPanel(); return true; }
     if(type==="build"||type==="upgrade"||type==="recruitHero") {
       view.focus=extra.to;
       view.context="facility";

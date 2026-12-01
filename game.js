@@ -209,7 +209,7 @@
       forage:{sites:new Map(),wild,preserved:new Set(wild.flat()),wave:0,nextRefresh:0},
       supplies:{player:settings.startingSupplies,enemy:settings.startingSupplies}, supplyFlow:{income:null,expense:null},
       visible:{player:new Set(),enemy:new Set()}, detected:{player:new Set(),enemy:new Set()}, explored:{player:new Set(),enemy:new Set()},
-      knownOwners:{player:new Map(),enemy:new Map()}, heroShots:[], nextHeroId:1, nextFight:1, nextAI:3
+      knownOwners:{player:new Map(),enemy:new Map()}, heroShots:[], fallenHeroes:[], nextHeroId:1, nextFight:1, nextAI:3
     };
     for (const side of SIDES) {
       const tile=tiles[starts[side]];
@@ -366,7 +366,7 @@
   }
 
   function buildingDetail(game,type,level=1) {
-    if(type==="heroHall") return "可接收物资入库 · 每座仅可选择 1 名英雄 · 建成后免费立即选择 · 优先带领本格无英雄队伍";
+    if(type==="heroHall") return "可接收物资入库 · 每座可同时供养 1 名英雄，阵亡后可重新招募 · 建成后免费立即选择 · 优先带领本格无英雄队伍";
     if(canTrain(type)) return `每 ${game.settings.recruitInterval} 秒补充 ${recruitSize(game,level)} 人`;
     if(type==="tower") return `每 ${game.settings.towerInterval} 秒自动攻击 · 伤害 ${game.settings.towerDamage} · 射程 ${game.settings.towerRange} 格 · 每发 ${game.settings.towerCost} 物资`;
     return BUILDINGS[type].detail;
@@ -504,7 +504,10 @@
       if(recruitHeroReason(game,side,data.to,data.hero)) return false;
       const tile=game.tiles[data.to];
       tile.building.heroChoice=data.hero;
-      tile.building.pendingHero=makeHero(game,data.hero);
+      const hero=makeHero(game,data.hero);
+      hero.hallId=tile.id;
+      tile.building.heroId=hero.id;
+      tile.building.pendingHero=hero;
       if(side==="player") report(game,`英雄殿已选择${HEROES[data.hero].name}，本殿名额已使用`,"good");
       assignHallHero(game,tile);
       return true;
@@ -725,6 +728,7 @@
     for(const {s,rival} of attacks) {
       const power=s.people.length*s.morale/rival.morale;
       const magic=10*heroPower(s,"mage");
+      s.lastStrike={at:game.time,target:rival.tile};
       const hit=(s.ranged?0:power*(s.fight ? .5 : .18))+magic;
       if(magic) game.heroShots.push({from:squadPosition(s),to:squadPosition(rival),side:s.side,at:game.time});
       damage.set(rival,(damage.get(rival)??0)+hit);
@@ -748,11 +752,29 @@
     else if (game.detected.player.has(s.tile)) report(game,`发现对手掉落 ${amount} 物资`,"good");
   }
 
+  function releaseHeroSlot(game,hero) {
+    const hall=game.tiles[hero.hallId]?.building;
+    if(hall?.type!=="heroHall" || hall.heroId!==hero.id) return;
+    hall.heroChoice=null;
+    hall.heroId=null;
+    hall.pendingHero=null;
+    if(game.tiles[hero.hallId].owner==="player") {
+      report(game,`英雄殿（${hero.hallId}）名额空出，可重新招募`,"good");
+    }
+  }
+
   function settleCasualties(game) {
     for (const s of game.squads) {
       if (!s.people.length) {
+        for(const hero of s.heroes) {
+          if(s.side==="player"||game.detected.player.has(s.tile)) {
+            game.fallenHeroes.push({type:hero.type,side:s.side,pose:squadPosition(s),at:game.time});
+          }
+          if(s.side==="player") report(game,`${HEROES[hero.type].name}阵亡`,"danger");
+          releaseHeroSlot(game,hero);
+        }
         cancelOrder(game,s);
-        if (s.side === "player") report(game,"一支己方小队失去战力","danger");
+        if (!s.heroes.length && s.side==="player") report(game,"一支驻地部队失去战力","danger");
       }
     }
     game.squads = game.squads.filter(s => s.people.length);
@@ -865,6 +887,7 @@
       else if(building) {
         building.upgrade=null;
         building.training=null;
+        if(building.pendingHero) releaseHeroSlot(game,building.pendingHero);
         building.pendingHero=null;
       }
       const name=building?.type==="base"?"基地":TERRAIN[tile.terrain].name;
@@ -937,6 +960,7 @@
   }
 
   function updateHeroes(game,time) {
+    game.fallenHeroes=game.fallenHeroes.filter(hero=>game.time-hero.at<1.2);
     game.heroShots=game.heroShots.filter(shot=>game.time-shot.at<.65);
     for(const s of game.squads) {
       for(const hero of s.heroes) {

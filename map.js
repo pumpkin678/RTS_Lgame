@@ -405,43 +405,59 @@
     ctx.restore();
   }
 
-  function unit(ctx,s,x,y,selected,time,facing) {
+  const formations=Object.fromEntries(Object.entries(HeroArt.roles).map(([type,role])=>[type,new Path2D(role.ground)]));
+  function standard(ctx,side,progress,time) {
+    const top=2-progress*18;
+    ctx.strokeStyle="#cba774";ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(0,5);ctx.lineTo(0,-20);ctx.stroke();
+    const flutter=Math.sin(time*6)*1.8;
+    polygon(ctx,[[1,top-3],[12,top-2+flutter],[9,top+2],[13,top+5+flutter],[1,top+4]],HeroArt.palettes[side].fold,"#e3d3a5");
+  }
+
+  function unit(ctx,s,x,y,selected,time,facing,strike,capture) {
     ctx.save();
     ctx.translate(x,y);
-    const color=colors[s.side];
-    if(selected) {
-      ellipse(ctx,0,0,21,11,"#f3dd9140");
-      ctx.lineWidth=2;
-      ctx.strokeStyle="#f4dc94";
-      ctx.stroke();
+    const hero=s.heroes[0];
+    const role=hero&&HeroArt.roles[hero.type];
+    const palette=HeroArt.palettes[s.side];
+    ctx.save();
+    ctx.scale(facing,1);
+    if(role) {
+      ctx.fillStyle=palette.dark+"bf";
+      ctx.strokeStyle=selected?"#ffe4a0":palette.edge;
+      ctx.lineWidth=selected?2:1.3;
+      ctx.fill(formations[hero.type]);ctx.stroke(formations[hero.type]);
+    } else {
+      ellipse(ctx,0,2,16,6,"#344b48");
     }
-    const figures=Math.min(s.people.length,s.people.length>=40?6:4);
-    const columns=figures>4?3:2;
-    const iconOffset=figures===1?0:(columns-1)*4.5;
-    for(let i=0;i<figures;i++) {
-      const row=Math.floor(i/columns);
-      const stride=s.path.length?Math.sin(time*10+i*1.7):0;
-      const dx=(i%columns)*9-iconOffset+row*2, ground=row*7-2;
-      const dy=ground-Math.abs(stride)*1.7;
-      ellipse(ctx,dx+2,ground+1,4.8,2.1,"#12262a85");
+    const spots=role?role.spots:[[-6,0],[4,0],[-2,4],[8,4]];
+    const drawSoldier=([dx,dy],i)=>{
+      const lift=s.path.length?Math.abs(Math.sin(time*9+i)):0;
+      ellipse(ctx,dx,dy,3.2,1.5,"#13292385");
+      polygon(ctx,[[dx-2,dy-6-lift],[dx+1.5,dy-6-lift],[dx+3,dy-lift],[dx-3,dy-lift]],palette.fold,"#223c3c");
+      ellipse(ctx,dx,dy-7-lift,2.1,2.1,"#dccda5");
+    };
+    const occupied=spots.slice(0,Math.min(s.people.length,spots.length));
+    occupied.forEach((spot,i)=>{if(spot[1]<=0) drawSoldier(spot,i);});
+    if(hero) {
       ctx.save();
-      ctx.translate(dx,dy);
-      ctx.scale(facing,1);
-      ctx.strokeStyle="#283235";
-      ctx.lineWidth=1.9;
-      for(const foot of [-1,1]){
-        ctx.beginPath();ctx.moveTo(foot,-3);ctx.lineTo(foot*(1.4+stride*1.7),1);ctx.stroke();
-      }
-      polygon(ctx,[[-2,-8],[2,-8],[3,-2],[-3.8,-1]],s.side==="player"?"#30685f":"#8f473e");
-      polygon(ctx,[[-2.5,-7],[1,-8],[0,-2],[-3.8,-1]],color);
-      ellipse(ctx,0,-8.8,2.2,2.2,"#dcc49b");
-      polygon(ctx,[[-3,-9],[-2,-11.4],[0,-12.3],[2,-11],[3,-9.5]],"#e1cf9d");
-      ctx.strokeStyle="#ae9971";ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(3,0);ctx.lineTo(4+stride*.8,-13);ctx.stroke();
-      polygon(ctx,[[3+stride*.8,-12],[4.6+stride*.8,-16],[5+stride*.8,-12]],"#d9e3db");
-      if(i===0) polygon(ctx,[[4,-14],[11,-14+stride],[9,-12],[11,-10+stride],[4,-11]],color);
+      ctx.translate(-13+strike*3,-30+(s.path.length?Math.sin(time*9)*.7:0));
+      ctx.scale(.33,.33);
+      HeroArt.figure(ctx,hero.type,s.side,strike);
       ctx.restore();
+      if(strike>.05) {
+        ctx.save();ctx.globalAlpha=strike;
+        ctx.strokeStyle=palette.edge;ctx.lineWidth=1.7;ctx.beginPath();
+        if(hero.type==="ranger"){ctx.moveTo(13,-14);ctx.lineTo(17+strike*8,-15);}
+        else if(hero.type==="artisan"){ctx.moveTo(13,-6);ctx.lineTo(17,-9);ctx.moveTo(14,-4);ctx.lineTo(20,-4);}
+        else if(hero.type==="warrior"){ctx.arc(3,-14,15,-1.4,.32);}
+        else {ctx.arc(13,-23,3+strike*3,0,Math.PI*2);}
+        ctx.stroke();ctx.restore();
+      }
+      if(capture!==null){ctx.save();ctx.translate(-18,0);standard(ctx,s.side,capture,time);ctx.restore();}
     }
+    occupied.forEach((spot,i)=>{if(spot[1]>0) drawSoldier(spot,i);});
+    ctx.restore();
     ctx.font="bold 10px system-ui";
     const count=String(s.people.length), badgeWidth=Math.max(14,ctx.measureText(count).width+7);
     const badgeX=12, badgeY=4;
@@ -453,10 +469,6 @@
     ctx.textAlign="center";
     ctx.textBaseline="middle";
     ctx.fillText(count,badgeX+badgeWidth/2,badgeY+.5);
-    const hero=s.heroes[0];
-    const heroSpec=hero?rules.HEROES[hero.type]:null;
-    ellipse(ctx,-17,-12,9,9,heroSpec?.color??"#6d7776");
-    label(ctx,heroSpec?heroSpec.icon:"缺",-17,-9,"#192b30");
     if(s.cargo) {
       crate(ctx,-15,-2,4.5);
       label(ctx,`${s.cargo} 物资`,-12,-20,"#f4d38b");
@@ -548,10 +560,10 @@
         const progress=Math.max(0,Math.min(1,(time-shot.at)/.65));
         ctx.save();
         ctx.globalAlpha=1-progress;
-        ctx.strokeStyle="#d3acff";
+        ctx.strokeStyle=HeroArt.palettes[shot.side].edge;
         ctx.lineWidth=2.5;
         ctx.beginPath();ctx.moveTo(from.x,from.y-14);ctx.lineTo(to.x,to.y-8);ctx.stroke();
-        ellipse(ctx,to.x,to.y-8,4+progress*9,3+progress*6,"#c7a2ff");
+        ellipse(ctx,to.x,to.y-8,4+progress*9,3+progress*6,HeroArt.palettes[shot.side].edge);
         ctx.restore();
       }
       for(const shot of game.towerShots) {
@@ -673,7 +685,7 @@
             if(upgrade&&owner==="player") {
               siteProgress(ctx,x,y+4,1-upgrade.remaining/upgrade.total,`升级 ${Math.ceil(upgrade.remaining)} 秒`);
             } else if(type==="heroHall"&&owner==="player") {
-              label(ctx,heroChoice?`${rules.HEROES[heroChoice].name} · ${pendingHero?"驻殿待命":"名额已用"}`:"可选择英雄",x,y+15,"#e3c4ff");
+              label(ctx,heroChoice?`${rules.HEROES[heroChoice].name} · ${pendingHero?"驻殿待命":"已领兵"}`:"可选择英雄",x,y+15,"#e3c4ff");
             } else if(rules.canTrain(type)&&owner==="player") {
               const waiting=` · 驻 ${rules.minimumGarrison(game,t)} / 余 ${rules.spareReserves(game,t)}`;
               if(training) {
@@ -750,8 +762,27 @@
         const y=p.y+11+Math.floor(at/3)*8;
         const next=painted.get(s.retreatingFrom??s.path[0]);
         const direction=next?(next.x-painted.get(s.tile).x)*(s.retreatingFrom?-1:1):s.side==="player"?1:-1;
-        unit(ctx,s,x,y,s.id===view.selectedId,reducedMotion.matches?0:view.animationTime, direction<0?-1:1);
-        if(s.side==="player") entities.push({type:"squad",id:s.id,x,y,rx:24,top:17,bottom:13});
+        const tile=game.tiles[s.tile];
+        const capture=s.heroes.length&&!s.path.length&&!tile.contested&&tile.claimant===s.side?
+          Math.min(1,tile.progress/rules.captureRule(game,tile).seconds):null;
+        const attackAge=view.animationTime-(s.lastStrike?.at??-Infinity);
+        const strike=!reducedMotion.matches && attackAge>=0 && attackAge<.5?Math.sin(attackAge*2*Math.PI):0;
+        const target=strike&&painted.get(s.lastStrike.target);
+        const facing=target&&Math.abs(target.x-p.x)>1?Math.sign(target.x-p.x):(direction<0?-1:1);
+        unit(ctx,s,x,y,s.id===view.selectedId,reducedMotion.matches?0:view.animationTime,facing,strike,capture);
+        if(s.side==="player") entities.push({type:"squad",id:s.id,x,y,rx:25,top:30,bottom:13});
+      }
+      for(const fallen of game.fallenHeroes) {
+        if(fallen.side==="enemy"&&!game.detected.player.has(fallen.pose.tile)) continue;
+        const progress=Math.min(1,Math.max(0,(view.animationTime-fallen.at)/1.2));
+        const point=posePoint(fallen.pose);
+        ctx.save();
+        ctx.translate(point.x,point.y+11);
+        ctx.globalAlpha=1-progress;
+        if(!reducedMotion.matches) ctx.rotate(-progress*1.25);
+        ctx.scale(.33,.33);ctx.translate(-40,-94);
+        HeroArt.figure(ctx,fallen.type,fallen.side);
+        ctx.restore();
       }
       paintShots(game,Math.max(game.time,view.animationTime));
     }

@@ -48,3 +48,24 @@
 @media(prefers-reduced-motion:reduce){.orb i:after{animation:none!important}}
 
 .hero-guide{padding:14px;background:#182a30;border:1px solid #8f866566;border-radius:7px;margin:12px 0}.hero-guide strong{color:#e6c78a}.hero-guide p{font-size:13px;line-height:1.8;color:#c5d2c9;margin-top:8px}.team-detail{display:flex;flex-direction:column}.team-detail #team-status{line-height:1.6}.orders>section>p{font-size:12px;line-height:1.7}.team-tabs .btn{white-space:normal;text-align:left}
+
+#teams{display:grid;gap:5px}
+#teams .btn{display:flex;align-items:center;gap:9px;text-align:left}
+.hall-roster{display:grid;gap:8px;color:#b5c6bd;font-size:12px}
+.hall-card{border-inline-start:2px solid #aa956c;background:#16282c;padding:9px;display:grid;gap:5px}
+.hall-card strong{color:#ecddbd}.hall-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.hall-choices .btn{padding:4px 0;color:var(--hero-color);font-size:12px}
+.orders .site-row{flex-wrap:wrap;gap:2px 6px;white-space:normal}
+.orders .site-row small,.orders .section-heading span{min-width:0;overflow-wrap:anywhere}
+.orders .sites,.orders .hall-roster{grid-template-columns:minmax(0,1fr)}
+.orders .site-row small{white-space:normal;max-width:100%}
+
+.hero-portrait{display:block;width:46px;height:46px;flex:none;border:1px solid #9b9a79;border-radius:5px 13px 5px 5px;background:#1b3739}
+#teams .btn{background:linear-gradient(105deg,#203c3c,#1a2c30);padding:5px 9px 5px 5px;border-color:#45615b;gap:11px}
+#teams .btn[aria-pressed="true"]{border-color:#e5c78a;box-shadow:inset 3px 0 #d8ba7a}
+.hero-card-copy{display:grid;gap:3px;text-align:left}
+.hero-card-copy strong{color:#f2e1bc;font:600 14px/1.3 system-ui}
+.hero-card-copy small{color:#afc7ba;font-size:11px}
+.hall-choices .btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:4px 2px;color:#ecdec0}
+.hall-choices .hero-portrait{width:min(100%,48px);height:auto;aspect-ratio:1}
+.orb i .hero-portrait{width:100%;height:100%;border:0;border-radius:50%}

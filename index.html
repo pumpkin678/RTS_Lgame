@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="battlefield.css">
   <script defer src="game.js"></script>
+  <script defer src="hero-art.js"></script>
   <script defer src="map.js"></script>
   <script defer src="hud.js"></script>
   <script defer src="ui.js"></script>
@@ -67,10 +68,13 @@
         <div class="board-footer"><div class="legend"><span><i class="friendly"></i>己方</span><span><i class="hostile"></i>对手</span><span><i class="unclaimed"></i>中立</span><span><i class="hunt"></i>渔猎</span><span><i class="slope"></i>坡道</span><span><i class="cliff"></i>断崖</span></div><p id="map-hint">点小队，再点目的地 · 点空地可建造</p></div>
       <aside id="orders" hidden class="panel orders" aria-label="调度面板">
         <section>
-          <div class="section-heading"><h2>队伍调度</h2><span id="team-badge">1 / 1 支队伍</span></div>
+          <div class="section-heading"><h2>英雄调度</h2><span id="team-badge">1 / 1 支队伍</span></div>
           <div class="team-tabs" id="teams" aria-label="切换队伍"></div>
           <div class="team-detail"><span class="team-name" id="team-name">未选中小队</span><span id="team-status"></span><div id="team-location"></div></div>
-          <p>留下的无英雄部队原地待命，英雄队伍经过自动收编。每座英雄殿建成后仅可选择一名英雄；固定驻守人口不会被带走。</p>
+        </section>
+        <section class="build-section">
+          <div class="section-heading"><h2>英雄殿招募</h2><span id="hall-count"></span></div>
+          <div id="hall-roster" class="hall-roster"></div>
         </section>
         <section class="build-section">
           <div class="section-heading"><h2>设施进度</h2><span id="site-count"></span></div>
@@ -89,7 +93,7 @@
     <ul id="terrain-list" class="terrain-list"></ul>
     <section class="hero-guide">
       <strong>英雄与驻守</strong>
-      <p>开局拥有一名战士。建造英雄殿（400 物资 / 20 秒），完工后从四类英雄中免费立即选择一名，每座仅一次，易手也不会重置。完工的英雄殿也能接收运回的物资，载货队自动选择行军耗时最近的己方基地或英雄殿。英雄优先带领本格无英雄队伍；否则用多余待命人口组建独立队伍。每支队伍只有一名英雄，不会把新英雄加入已有英雄队伍。没有合适部队时英雄驻殿等待，名额仍已使用。</p>
+      <p>开局拥有一名战士。建造英雄殿（400 物资 / 20 秒），完工后从四类英雄中免费立即选择一名，每座同时供养一名英雄，阵亡后可在「调度」侧栏重新选择。完工的英雄殿也能接收运回的物资，载货队自动选择行军耗时最近的己方基地或英雄殿。英雄优先带领本格无英雄队伍；否则用多余待命人口组建独立队伍。每支队伍只有一名英雄，不会把新英雄加入已有英雄队伍。没有合适部队时英雄驻殿等待，名额仍已使用。</p>
       <p>战士：每 10 秒增加兵力。法师：攻击 2 格内已发现的敌军。匠人：提高占领速度。游侠：提高行军速度。能力随带兵人数增强，部队详情显示当前效果。</p>
       <p>占地时留下地形要求的固定人口，部队至少保留 1 人。驻守不足的地块为中立且不产人口。分队会留下半数士兵和超出运力的货物，英雄留在原队；驻地部队不能移动、占领、攻击、施工或收集物资。有英雄的己方队伍经过时自动收编，保留行军路线；原队先离开再返回才会收回刚留下的士兵。最低固定驻军始终保留。两支英雄队伍即使同格也各自独立，没有合队功能。</p>
     </section>

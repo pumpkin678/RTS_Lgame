@@ -231,15 +231,15 @@ test('an enemy detachment is never collected by a passing hero',()=>{
   assert.equal(squad.people.length,100);
 });
 
-test('capturing a used hero hall never refreshes its choice',()=>{
+test('capturing a hall removes its waiting hero and releases its slot',()=>{
   const {game,squad,tile}=setup('artisan',200);
   tile.owner='enemy';tile.reserves=20;
-  tile.building={type:'heroHall',level:1,heroChoice:'mage',pendingHero:{id:88,type:'mage'}};
+  tile.building={type:'heroHall',level:1,heroChoice:'mage',heroId:88,pendingHero:{id:88,type:'mage',hallId:tile.id}};
   tick(game,5);
   assert.equal(tile.owner,'player');
-  assert.equal(tile.building.heroChoice,'mage');
+  assert.equal(tile.building.heroChoice,null);
   assert.equal(tile.building.pendingHero,null);
-  assert.equal(rules.command(game,'player',{type:'recruitHero',to:tile.id,hero:'warrior'}),false);
+  assert.ok(rules.command(game,'player',{type:'recruitHero',to:tile.id,hero:'warrior'}));
 });
 
 test('AI builds a hero hall and recruits leaders across several seeded matches',()=>{
@@ -338,4 +338,27 @@ test('passing through another hero army never transfers its soldiers, hero, or c
   assert.equal(other.cargo,50);
   assert.equal(leader.cargo,0);
   assert.deepEqual(leader.path,[neighbors[1]]);
+});
+
+test('losing a hero releases only its sponsoring hall, even after the hall changes sides',()=>{
+  const {game,squad}=setup('warrior');
+  const halls=game.land.filter(t=>!t.owner&&t.id!==squad.tile).slice(0,2);
+  for(const tile of halls) {
+    tile.owner='player';
+    tile.reserves=rules.minimumGarrison(game,tile)+4;
+    tile.building={type:'heroHall',level:1};
+    assert.ok(rules.command(game,'player',{type:'recruitHero',hero:'mage',to:tile.id}));
+  }
+  const [lost,other]=halls;
+  const victim=game.squads.find(s=>s.heroes[0]?.hallId===lost.id);
+  victim.tile=game.starts.player;
+  victim.people=[1];
+  lost.owner='enemy';
+  game.towerShots.push({targetId:victim.id,arrivesAt:.1,hitAt:null});
+  tick(game,.1);
+  assert.equal(game.squads.includes(victim),false);
+  assert.equal(lost.building.heroChoice,null);
+  assert.equal(other.building.heroChoice,'mage');
+  assert.ok(rules.command(game,'enemy',{type:'recruitHero',hero:'ranger',to:lost.id}));
+  assert.equal(lost.building.heroChoice,'ranger');
 });

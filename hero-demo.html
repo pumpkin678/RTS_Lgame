@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雾林边境 · 英雄棋子样稿</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#182525;color:#e9dfc6;font:16px system-ui}main{max-width:1100px;margin:7vh auto;padding:24px}header{border-bottom:1px solid #697469;padding-bottom:16px}h1,h2{font-family:Georgia,SimSun,serif;margin:0}h1{font-size:clamp(26px,5vw,46px)}p,small{color:#b7c4b5}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:20px 0}article{border:1px solid #55645d;background:#233431;padding:14px}canvas{width:100%;height:auto;display:block}footer{display:flex;gap:10px;flex-wrap:wrap}button{font:inherit;color:inherit;border:1px solid #758072;background:#243a35;padding:8px 18px;cursor:pointer}button[aria-pressed=true]{background:#c6b88e;color:#172724}small{display:block;margin-top:5px}
+</style><main><header><h1>雾林边境 · 英雄棋子</h1><p>四款人物样稿。每张图下方展示缩小后的英雄与随队小兵。</p></header><section id="gallery"></section><footer aria-label="预览姿态"><button aria-pressed="true">待命</button><button aria-pressed="false">攻击</button></footer></main><script>
+const roles=[['战士','铁盔长剑 · 盾墙'],['法师','尖帽晶杖 · 环阵'],['游侠','风帽长弓 · 箭阵'],['匠人','皮帽重锤 · 方阵']];
+const jade='#557d6d',shade='#304e49',mint='#8ca991',metal='#afb8a6',iron='#637570',gold='#c5a475',wood='#786047',skin='#d3af87';
+function draw(c,i,strike){
+ function face(color,...v){c.fillStyle=color;c.beginPath();c.moveTo(v[0],v[1]);for(let n=2;n<v.length;n+=2)c.lineTo(v[n],v[n+1]);c.closePath();c.fill()}
+ function line(color,w,...v){c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(v[0],v[1]);for(let n=2;n<v.length;n+=2)c.lineTo(v[n],v[n+1]);c.stroke()}
+ // Broad illuminated planes and narrow shadow faces share the original soldiers' palette.
+ face(shade,-13,7,-1,9,-5,31,-18,32);face(wood,3,8,13,7,15,29,5,31);
+ face('#303b37',-17,27,-6,26,-4,33,-24,34);face('#455049',5,25,15,25,21,31,5,32);
+ const hem=i===1?24:14;
+ face(jade,-13,-24,1,-29,13,-22,17,hem,-16,hem+2);
+ face(mint,-13,-24,-4,-26,-8,8,-16,hem+2);face(shade,1,-29,13,-22,17,hem,6,hem-3);
+ face(skin,-10,-45,6,-47,14,-39,16,-34,12,-33,10,-25,1,-22,-9,-28);
+ face('#a68061',-10,-45,-4,-38,-3,-29,3,-24,1,-22,-9,-28);
+ line('#3c4139',1.7,5,-37,11,-38);
+ if(i===0){
+ face(metal,-15,-40,-11,-51,2,-57,14,-50,18,-42,6,-43,-9,-36);face(iron,2,-57,14,-50,18,-42,6,-43);
+ face(gold,-13,-40,17,-44,17,-40,9,-39,7,-30,4,-30,4,-39,-12,-35);
+ face(iron,-14,-22,0,-27,13,-21,8,-4,-2,1,-12,-6);face(metal,-14,-22,0,-27,-2,1,-12,-6);
+ face(gold,-24,-20,-12,-25,-2,-19,-4,1,-15,13,-24,2);face(jade,-22,-18,-13,-22,-14,8,-21,1);face(shade,-13,-22,-5,-18,-7,0,-14,8);
+ }else if(i===1){
+ face(jade,-20,-39,-9,-45,2,-70,12,-74,8,-61,14,-47,23,-42,7,-38);face(shade,12,-74,8,-61,14,-47,23,-42,6,-43,2,-57);
+ face(gold,-11,-44,13,-48,14,-45,-13,-41);face('#d1d1b7',-8,-30,1,-26,11,-30,9,-19,1,-12,-3,-21);
+ face(mint,-12,-20,0,-13,10,-20,6,14,-2,22,-5,-8);
+ }else if(i===2){
+ face(wood,-17,-19,-24,-48,-17,-50,-9,-21);line(gold,2,-19,-38,-28,-58);line(metal,2,-17,-40,-22,-61);
+ face(jade,-18,-31,-16,-47,-2,-56,15,-60,12,-48,17,-41,6,-43,-7,-37,-3,-25);face(mint,-16,-47,-2,-56,15,-60,-7,-42);
+ face(shade,-7,-32,7,-30,15,-35,11,-24,0,-20);face(jade,-14,-27,2,-19,-7,-1,-25,12,-21,-13);
+ line(wood,4,-7,11,11,-21);
+ }else{
+ face(wood,-14,-39,-11,-50,2,-54,14,-49,15,-41);face(gold,-15,-41,14,-46,16,-42,-14,-36);
+ face(iron,-9,-41,-1,-43,2,-37,-6,-35);face(metal,3,-43,11,-44,13,-39,5,-37);
+ face(wood,-9,-29,1,-26,12,-30,10,-21,3,-17,-5,-21);
+ face('#ac8056',-11,-24,-6,-24,-4,-12,7,-12,9,-24,13,-22,12,14,1,19,-11,15);
+ face('#715741',-8,-7,8,-9,8,-2,-6,1);line(metal,2,-3,-6,-4,-14);
+ }
+ c.save();c.translate(12,-13);c.rotate(strike*(i===2?-.22:1.05));
+ if(i===0){face(metal,3,1,8,-28,15,-38,14,-24,7,2);face(iron,15,-38,14,-24,7,2,5,2);line(gold,3,-1,0,11,2)}
+ if(i===1){line(wood,3,1,33,10,-40);face(mint,5,-40,11,-54,18,-43,11,-35);face('#e0e3bd',5,-40,11,-54,11,-35)}
+ if(i===2){line(gold,3,1,-30,14,-17,18,0,14,16,3,27);line(metal,1,1,-30,-3,0,3,27);line(wood,2,-7,0,23,-1);face(metal,20,-4,28,-1,20,2)}
+ if(i===3){line(wood,5,-4,18,10,-22);face(iron,-2,-26,5,-31,23,-24,24,-16,16,-12,-2,-18);face(metal,-2,-26,5,-31,23,-24,16,-20)}
+ face(skin,-5,-2,-3,-7,3,-8,7,-4,4,1,-2,3);c.restore();
+}
+const cards=roles.map(([name,detail])=>{const a=document.createElement('article');a.innerHTML='<canvas width="400" height="440"></canvas><h2>'+name+'</h2><small>'+detail+'</small>';gallery.append(a);return a.firstChild});
+const spots=[[[-19,0],[-10,0],[10,0],[19,0]],[[-16,-5],[15,-5],[-12,5],[13,5]],[[17,0],[3,-4],[3,5],[-12,9]],[[-14,-6],[12,-6],[-14,5],[12,5]]];
+let attack=false,frame=0;
+function paint(t){cards.forEach((canvas,i)=>{const c=canvas.getContext('2d');c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,200,220);
+ function base(x,y,k){c.save();c.translate(x,y);c.scale(k,k);for(const [dy,color] of [[6,'#384941'],[0,'#728273']]){c.fillStyle=color;c.beginPath();[[0,-17],[40,-9],[40,9],[0,17],[-40,9],[-40,-9]].forEach(([a,b],j)=>j?c.lineTo(a,b+dy):c.moveTo(a,b+dy));c.fill()}c.restore()}
+ base(100,148,1.46);const swing=attack?Math.max(0,Math.sin(t/170)):0;c.save();c.translate(100,105);c.scale(1.30,1.30);draw(c,i,swing);c.restore();
+ base(100,199,.83);c.save();c.translate(100,197);spots[i].forEach(([x,y])=>{c.fillStyle=shade;c.beginPath();c.moveTo(x-3,y);c.lineTo(x,y-10);c.lineTo(x+3,y);c.fill();c.fillStyle=metal;c.fillRect(x-1.6,y-10,3.2,3)});c.translate(0,-8);c.scale(.3,.3);draw(c,i,swing);c.restore()});if(attack)frame=requestAnimationFrame(paint)}
+document.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{attack=Boolean(i);document.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));cancelAnimationFrame(frame);paint(performance.now())});paint(0);
+</script></html>
