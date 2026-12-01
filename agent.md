@@ -32,6 +32,7 @@ python3 -m http.server 8000
 | --- | --- |
 | `game.js` | 规则、状态、地图生成、寻路、指令验证、战斗、经济、视野和电脑 AI；保持可在没有 DOM 的环境中运行 |
 | `map.js` | Canvas 渲染、动画、地图坐标换算、点击检测与绘制缓存；不在绘制过程中改变对局规则状态 |
+| `hero-art.js` | 英雄与随队士兵的多面体模型、关键帧动作、地图绘制入口（`squad`、`fallen`、`bolt`）与界面肖像；只读对局状态，单位本体按动作帧缓存为精灵。`hero-demo-medieval.html` 直接加载此文件预览造型与动作 |
 | `hud.js` | 按钮图标和侧栏开关；新增图标按钮时检查对应图标配置 |
 | `ui.js` | 玩家交互、界面更新、调试参数与固定步长主循环；通过规则接口下达指令 |
 | `index.html` | 页面结构、面板和脚本加载顺序；修改元素 ID 时同步相关 JavaScript 和样式 |
@@ -39,7 +40,7 @@ python3 -m http.server 8000
 | `battlefield.css` | 当前沙盘外观及响应式覆盖；调整样式时留意两个文件的加载顺序和优先级 |
 | `game.test.cjs` | 使用 Node.js 内置测试框架的规则测试 |
 
-页面依次加载 `game.js`、`map.js`、`hud.js`、`ui.js`，分别使用 `Frontier`、`FrontierMap`、`FrontierHUD` 等现有接口。`game.js` 同时通过 `module.exports` 支持 Node.js 测试。
+页面依次加载 `game.js`、`hero-art.js`、`map.js`、`hud.js`、`ui.js`，分别使用 `Frontier`、`HeroArt`、`FrontierMap`、`FrontierHUD` 等现有接口。`game.js` 同时通过 `module.exports` 支持 Node.js 测试。
 
 ## 关键状态与接口
 

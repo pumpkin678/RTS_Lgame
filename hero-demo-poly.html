@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雾林边境 · 多面体英雄样稿</title>
+<style>
+  :root{
+    --bg:#101917; --card:#172220; --rule:#263732; --ink:#0c1411;
+    --text:#d8e2d6; --muted:#8fa49a; --accent:#c9a96e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{max-width:1120px;margin:6vh auto;padding:28px}
+  header{padding-bottom:22px;border-bottom:1px solid var(--rule)}
+  h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:500;margin:0;letter-spacing:.02em}
+  h1{font-size:clamp(26px,5vw,44px)}
+  .sub{color:var(--muted);margin-top:8px;max-width:640px}
+  .palette{display:flex;gap:8px;margin-top:18px;align-items:center;flex-wrap:wrap}
+  .palette span{width:26px;height:26px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .palette small{color:var(--muted);margin-left:6px}
+  section{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:26px 0}
+  article{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:16px 16px 18px;position:relative;overflow:hidden}
+  article::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.5}
+  canvas{width:100%;height:auto;display:block;border-radius:6px}
+  article h2{font-size:19px;margin-top:14px}
+  article small{color:var(--muted);display:block;margin-top:3px;letter-spacing:.04em}
+  footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  footer .note{color:var(--muted);margin-right:auto}
+  button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--rule);padding:9px 20px;border-radius:8px;cursor:pointer}
+  button[aria-pressed="true"]{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+</style>
+
+<main>
+  <header>
+    <h1>雾林边境 · 多面体英雄</h1>
+    <p class="sub">低多边形切面造型，统一冷玉色系，暖金仅作点缀。四款角色以轮廓与兵器区分，去面部与纹样，尽量简约。</p>
+    <div class="palette" aria-label="统一色板">
+      <span style="background:#243a35"></span><span style="background:#35554c"></span><span style="background:#4c7166"></span><span style="background:#6d9485"></span><span style="background:#cbb284"></span><span style="background:#9fb3ab"></span><span style="background:#c6a76d"></span><span style="background:#e6d09a"></span>
+      <small>深玉 → 亮玉 · 暖沙 · 冷钢 · 铜金</small>
+    </div>
+  </header>
+
+  <section id="gallery"></section>
+
+  <footer>
+    <span class="note">上方大图为英雄，下方为同色系随队小兵。</span>
+    <button aria-pressed="true">待命</button>
+    <button aria-pressed="false">攻击</button>
+  </footer>
+</main>
+
+<script>
+"use strict";
+// 统一色板：冷玉(主体) + 暖沙(脸/手) + 冷钢(兵器) + 铜金(点缀)
+const P = {
+  jadeD:"#243a35", jade:"#35554c", jadeL:"#4c7166", jadeH:"#6d9485",
+  sand:"#cbb284", sandD:"#a8895f",
+  steel:"#9fb3ab", steelD:"#54665f",
+  brass:"#c6a76d", brassL:"#e6d09a",
+  ink:"#0c1411"
+};
+
+function F(c,color,pts){ c.fillStyle=color; c.beginPath(); c.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++) c.lineTo(pts[i][0],pts[i][1]); c.closePath(); c.fill(); }
+function L(c,color,w,pts){ c.strokeStyle=color; c.lineWidth=w; c.lineJoin="round"; c.lineCap="round";
+  c.beginPath(); c.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) c.lineTo(pts[i][0],pts[i][1]); c.stroke(); }
+
+// 共享躯干：翻折长袍，光从左上，左亮右暗
+function person(c){
+  F(c,P.jade,[[-9,-34],[9,-34],[17,30],[-17,30]]);                 // 前襟
+  F(c,P.jadeL,[[-16,-30],[-9,-34],[-17,30],[-24,26]]);            // 左亮
+  F(c,P.jadeD,[[9,-34],[16,-30],[24,26],[17,30]]);                // 右暗
+  F(c,P.jadeD,[[-24,26],[-17,30],[17,30],[24,26]]);               // 下摆阴影
+  F(c,P.jadeD,[[-15,30],[-8,30],[-9,39],[-17,39]]);               // 左脚
+  F(c,P.jadeD,[[8,30],[15,30],[17,39],[9,39]]);                   // 右脚
+  F(c,P.jadeD,[[-4,-44],[4,-44],[3,-40],[-3,-40]]);               // 颈
+  // 头部：切面棱体，无五官，仅留一道暖色面代表脸
+  F(c,P.jadeL,[[-11,-55],[-3,-65],[1,-60],[-1,-48],[-7,-48]]);
+  F(c,P.jadeD,[[-3,-65],[8,-60],[10,-49],[4,-45],[-1,-48],[1,-60]]);
+  F(c,P.sand,[[0,-55],[5,-52],[5,-46],[1,-47]]);
+}
+
+function warrior(c,st){
+  F(c,P.jadeL,[[-17,-28],[-11,-30],[-13,-4],[-19,-8]]);          // 左臂
+  F(c,P.sand,[[-17,-6],[-13,-4],[-13,1],[-17,0]]);               // 左手
+  F(c,P.steel,[[-26,-24],[-13,-34],[-9,-6],[-22,6]]);            // 盾面
+  F(c,P.steelD,[[-13,-34],[-9,-6],[-14,-8],[-18,-32]]);          // 盾影
+  F(c,P.brass,[[-19,-16],[-14,-15],[-15,-7],[-20,-8]]);          // 盾饰
+  F(c,P.brass,[[-3,-67],[3,-67],[0,-60]]);                        // 盔缨
+  c.save(); c.translate(16,-26); c.rotate(st*0.9);
+  F(c,P.jadeD,[[-2,0],[4,-2],[6,16],[0,18]]);                    // 右臂
+  F(c,P.sand,[[3,16],[6,16],[5,23],[2,23]]);                     // 右手
+  F(c,P.steel,[[1,-30],[4,-30],[4,18],[1,18]]);                  // 剑刃
+  F(c,P.brass,[[-2,18],[9,18],[9,21],[-2,21]]);                   // 剑格
+  c.restore();
+}
+
+function mage(c,st){
+  F(c,P.jadeL,[[-12,-58],[0,-96],[3,-52],[-4,-52]]);             // 帽左亮
+  F(c,P.jadeD,[[3,-52],[0,-96],[12,-58],[8,-52]]);               // 帽右暗
+  F(c,P.brass,[[-13,-54],[13,-54],[11,-49],[-11,-49]]);          // 帽檐
+  F(c,P.jadeL,[[-17,-28],[-11,-30],[-13,-2],[-19,-6]]);
+  F(c,P.sand,[[-17,-3],[-13,-2],[-13,3],[-17,2]]);
+  c.save(); c.translate(16,-26); c.rotate(st*0.35);
+  F(c,P.jadeD,[[-2,0],[4,-2],[6,18],[0,20]]);
+  F(c,P.sand,[[3,18],[6,18],[5,25],[2,25]]);
+  F(c,P.steelD,[[3,-6],[6,-6],[6,20],[3,20]]);                   // 杖杆
+  F(c,P.steel,[[1,-38],[9,-32],[8,-14],[2,-16]]);                // 晶石
+  F(c,P.brassL,[[2,-26],[6,-25],[5,-18],[1,-19]]);               // 晶石高光
+  c.restore();
+}
+
+function ranger(c,st){
+  F(c,P.jadeL,[[-11,-56],[-3,-66],[10,-64],[11,-50]]);           // 风帽亮
+  F(c,P.jadeD,[[10,-64],[11,-50],[4,-45],[-5,-47],[-1,-49]]);    // 风帽暗
+  F(c,P.jadeL,[[-17,-28],[-11,-30],[-13,-2],[-19,-6]]);
+  F(c,P.sand,[[-18,-4],[-14,-2],[-13,3],[-17,2]]);
+  F(c,P.steel,[[-26,-46],[-20,-50],[-16,-28],[-21,-27]]);        // 弓上臂
+  F(c,P.steelD,[[-21,-27],[-16,-28],[-18,4],[-23,2]]);           // 弓下臂
+  L(c,P.steel,1,[[-23,-49],[-24,2]]);                            // 弓弦
+  F(c,P.jadeD,[[11,-28],[16,-26],[18,-10],[13,-9]]);
+  F(c,P.sand,[[14,-9],[18,-10],[17,-4],[13,-4]]);
+  if(st>0.05) L(c,P.brassL,1.6,[[15,-12],[-16,-20]]);            // 搭箭
+}
+
+function artisan(c,st){
+  F(c,P.jade,[[-11,-60],[9,-60],[9,-52],[-11,-52]]);             // 方帽
+  F(c,P.brass,[[-12,-52],[12,-52],[12,-49],[-12,-49]]);          // 帽箍
+  F(c,P.jadeL,[[-13,-10],[12,-10],[9,24],[-14,24]]);             // 围裙亮面
+  F(c,P.jadeL,[[-17,-28],[-11,-30],[-13,-2],[-19,-6]]);
+  F(c,P.sand,[[-17,-3],[-13,-2],[-13,3],[-17,2]]);
+  c.save(); c.translate(15,-26); c.rotate(st*0.8);
+  F(c,P.jadeD,[[-2,0],[4,-2],[6,16],[0,18]]);
+  F(c,P.sand,[[3,16],[6,16],[5,23],[2,23]]);
+  F(c,P.steelD,[[2,0],[6,0],[5,24],[3,24]]);                     // 锤柄
+  F(c,P.steel,[[-5,-20],[14,-13],[13,-4],[-4,-11]]);             // 锤头亮
+  F(c,P.steelD,[[13,-4],[14,-13],[9,-2],[8,-2]]);                // 锤头暗
+  c.restore();
+}
+
+const GEAR = [warrior, mage, ranger, artisan];
+
+function hero(c,i,st){ person(c); GEAR[i](c,st); }
+
+function soldier(c,x,y,s){
+  c.save(); c.translate(x,y); c.scale(s,s);
+  F(c,P.jade,[[-4,2],[4,2],[5,14],[-5,14]]);
+  F(c,P.jadeL,[[-4,2],[-1,2],[-1,7],[-4,6]]);
+  F(c,P.sand,[[-2,-2],[2,-2],[0,-7]]);
+  F(c,P.steel,[[4,-2],[5,-2],[5,13],[4,13]]);
+  c.restore();
+}
+
+const ROLES = [
+  ["战士","重盾 · 长剑"],["法师","尖帽 · 晶杖"],["游侠","风帽 · 长弓"],["匠人","方帽 · 重锤"]
+];
+
+const gallery = document.getElementById("gallery");
+const cards = ROLES.map(([name,detail])=>{
+  const a = document.createElement("article");
+  a.innerHTML = '<canvas width="420" height="540"></canvas><h2>'+name+'</h2><small>'+detail+'</small>';
+  gallery.append(a);
+  return a.firstChild;
+});
+
+function shadow(c,x,y,w){ c.save(); c.fillStyle="rgba(0,0,0,.35)"; c.beginPath();
+  c.ellipse(x,y,w,w*.22,0,0,Math.PI*2); c.fill(); c.restore(); }
+
+function render(i,strike){
+  const c = cards[i].getContext("2d");
+  c.clearRect(0,0,420,540);
+  // 极简底光
+  const g = c.createRadialGradient(210,240,30,210,240,300);
+  g.addColorStop(0,"#1e2c28"); g.addColorStop(1,"#16211e");
+  c.fillStyle = g; c.fillRect(0,0,420,540);
+  shadow(c,210,372,86);
+  // 英雄
+  c.save(); c.translate(210,262); c.scale(2.55,2.55); hero(c,i,strike); c.restore();
+  // 随队小兵
+  const xs=[135,195,255,315];
+  xs.forEach((x,j)=>{ shadow(c,x,480,16); soldier(c,x,474,1.7); });
+}
+
+let attack=false, raf=0;
+function paint(t){
+  const swing = attack ? Math.max(0, Math.sin(t/170)) : 0;
+  cards.forEach((_,i)=>render(i,swing));
+  if(attack) raf = requestAnimationFrame(paint);
+}
+const buttons = document.querySelectorAll("button");
+buttons.forEach((btn,i)=>{
+  btn.onclick = ()=>{
+    attack = i===1;
+    buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+    cancelAnimationFrame(raf);
+    paint(performance.now());
+  };
+});
+cards.forEach((_,i)=>render(i,0));
+</script>
+</html>

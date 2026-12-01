@@ -405,59 +405,18 @@
     ctx.restore();
   }
 
-  const formations=Object.fromEntries(Object.entries(HeroArt.roles).map(([type,role])=>[type,new Path2D(role.ground)]));
-  function standard(ctx,side,progress,time) {
-    const top=2-progress*18;
-    ctx.strokeStyle="#cba774";ctx.lineWidth=1.8;
-    ctx.beginPath();ctx.moveTo(0,5);ctx.lineTo(0,-20);ctx.stroke();
-    const flutter=Math.sin(time*6)*1.8;
-    polygon(ctx,[[1,top-3],[12,top-2+flutter],[9,top+2],[13,top+5+flutter],[1,top+4]],HeroArt.palettes[side].fold,"#e3d3a5");
-  }
-
-  function unit(ctx,s,x,y,selected,time,facing,strike,capture) {
+  // 英雄与随队士兵由 hero-art.js 的多面体模型绘制；motion 描述当前动作（行军、交战、占领、亮相）。
+  function unit(ctx,s,x,y,selected,motion) {
     ctx.save();
     ctx.translate(x,y);
     const hero=s.heroes[0];
-    const role=hero&&HeroArt.roles[hero.type];
-    const palette=HeroArt.palettes[s.side];
-    ctx.save();
-    ctx.scale(facing,1);
-    if(role) {
-      ctx.fillStyle=palette.dark+"bf";
-      ctx.strokeStyle=selected?"#ffe4a0":palette.edge;
-      ctx.lineWidth=selected?2:1.3;
-      ctx.fill(formations[hero.type]);ctx.stroke(formations[hero.type]);
-    } else {
-      ellipse(ctx,0,2,16,6,"#344b48");
+    ellipse(ctx,0,2,16,6,"#344b48");
+    if(selected) {
+      ctx.strokeStyle="#ffe4a0";
+      ctx.lineWidth=2;
+      ctx.beginPath();ctx.ellipse(0,2,16,6,0,0,Math.PI*2);ctx.stroke();
     }
-    const spots=role?role.spots:[[-6,0],[4,0],[-2,4],[8,4]];
-    const drawSoldier=([dx,dy],i)=>{
-      const lift=s.path.length?Math.abs(Math.sin(time*9+i)):0;
-      ellipse(ctx,dx,dy,3.2,1.5,"#13292385");
-      polygon(ctx,[[dx-2,dy-6-lift],[dx+1.5,dy-6-lift],[dx+3,dy-lift],[dx-3,dy-lift]],palette.fold,"#223c3c");
-      ellipse(ctx,dx,dy-7-lift,2.1,2.1,"#dccda5");
-    };
-    const occupied=spots.slice(0,Math.min(s.people.length,spots.length));
-    occupied.forEach((spot,i)=>{if(spot[1]<=0) drawSoldier(spot,i);});
-    if(hero) {
-      ctx.save();
-      ctx.translate(-13+strike*3,-30+(s.path.length?Math.sin(time*9)*.7:0));
-      ctx.scale(.33,.33);
-      HeroArt.figure(ctx,hero.type,s.side,strike);
-      ctx.restore();
-      if(strike>.05) {
-        ctx.save();ctx.globalAlpha=strike;
-        ctx.strokeStyle=palette.edge;ctx.lineWidth=1.7;ctx.beginPath();
-        if(hero.type==="ranger"){ctx.moveTo(13,-14);ctx.lineTo(17+strike*8,-15);}
-        else if(hero.type==="artisan"){ctx.moveTo(13,-6);ctx.lineTo(17,-9);ctx.moveTo(14,-4);ctx.lineTo(20,-4);}
-        else if(hero.type==="warrior"){ctx.arc(3,-14,15,-1.4,.32);}
-        else {ctx.arc(13,-23,3+strike*3,0,Math.PI*2);}
-        ctx.stroke();ctx.restore();
-      }
-      if(capture!==null){ctx.save();ctx.translate(-18,0);standard(ctx,s.side,capture,time);ctx.restore();}
-    }
-    occupied.forEach((spot,i)=>{if(spot[1]>0) drawSoldier(spot,i);});
-    ctx.restore();
+    HeroArt.squad(ctx,{type:hero?.type??null,side:s.side,count:s.people.length,...motion});
     ctx.font="bold 10px system-ui";
     const count=String(s.people.length), badgeWidth=Math.max(14,ctx.measureText(count).width+7);
     const badgeX=12, badgeY=4;
@@ -517,6 +476,7 @@
     let layout, scenery;
     let renderGame, fraction=0;
     const surfaces=new Map();
+    const captureStarts=new Map();
     function tileSurface(tile,revealed,inSight) {
       const key=tile.id+(revealed?(inSight?"-land":"-memory"):"-fog");
       if(!surfaces.has(key)){
@@ -557,14 +517,7 @@
         if(shot.side!=="player"&&!game.visible.player.has(shot.from.tile)&&!game.visible.player.has(shot.to.tile)) continue;
         if(shot.side==="player"&&!game.detected.player.has(shot.to.tile)) continue;
         const from=posePoint(shot.from),to=posePoint(shot.to);
-        const progress=Math.max(0,Math.min(1,(time-shot.at)/.65));
-        ctx.save();
-        ctx.globalAlpha=1-progress;
-        ctx.strokeStyle=HeroArt.palettes[shot.side].edge;
-        ctx.lineWidth=2.5;
-        ctx.beginPath();ctx.moveTo(from.x,from.y-14);ctx.lineTo(to.x,to.y-8);ctx.stroke();
-        ellipse(ctx,to.x,to.y-8,4+progress*9,3+progress*6,HeroArt.palettes[shot.side].edge);
-        ctx.restore();
+        HeroArt.bolt(ctx,{x:from.x,y:from.y-14},{x:to.x,y:to.y-8},(time-shot.at)/.65,shot.side);
       }
       for(const shot of game.towerShots) {
         const visibleSource=shot.side==="player"||game.visible.player.has(shot.from);
@@ -586,7 +539,7 @@
       }
     }
     function draw(game,view) {
-      if(renderGame!==game) { surfaces.clear(); renderGame=game; }
+      if(renderGame!==game) { surfaces.clear(); captureStarts.clear(); renderGame=game; }
       fraction=Math.max(0,view.animationTime-game.time);
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(w===0 || h===0) return;
@@ -752,7 +705,7 @@
           ctx.stroke();ctx.restore();
         }
       }
-      const slots=new Map();
+      const slots=new Map(), drawn=[], capturing=new Set();
       for(const s of game.squads) {
         if(s.side==="enemy" && !game.detected.player.has(s.tile)) continue;
         const p=squadPoint(s);
@@ -766,22 +719,33 @@
         const capture=s.heroes.length&&!s.path.length&&!tile.contested&&tile.claimant===s.side?
           Math.min(1,tile.progress/rules.captureRule(game,tile).seconds):null;
         const attackAge=view.animationTime-(s.lastStrike?.at??-Infinity);
-        const strike=!reducedMotion.matches && attackAge>=0 && attackAge<.5?Math.sin(attackAge*2*Math.PI):0;
-        const target=strike&&painted.get(s.lastStrike.target);
+        const striking=attackAge>=0&&attackAge<1.5;
+        const target=striking?painted.get(s.lastStrike.target):null;
         const facing=target&&Math.abs(target.x-p.x)>1?Math.sign(target.x-p.x):(direction<0?-1:1);
-        unit(ctx,s,x,y,s.id===view.selectedId,reducedMotion.matches?0:view.animationTime,facing,strike,capture);
+        // 占领开始时刻只保存在渲染层，用来播放立旗动作；中途看到的占领直接进入守望。
+        let captureAge=null;
+        if(capture!==null) {
+          capturing.add(s.id);
+          if(!captureStarts.has(s.id)) captureStarts.set(s.id,capture>.05?-Infinity:view.animationTime);
+          captureAge=view.animationTime-captureStarts.get(s.id);
+        }
+        const cheerAge=s.heroes.length&&!s.path.length&&tile.owner===s.side&&tile.capturedAt!==null?
+          view.animationTime-tile.capturedAt:null;
+        drawn.push({s,x,y,motion:{facing,moving:s.path.length>0,time:view.animationTime,
+          strikeAge:striking?attackAge:null,engaged:s.fight||s.skirmish,capture,captureAge,cheerAge,
+          target:target?{x:target.x-x,y:target.y+11-y}:null,reduced:reducedMotion.matches}});
         if(s.side==="player") entities.push({type:"squad",id:s.id,x,y,rx:25,top:30,bottom:13});
       }
+      for(const id of captureStarts.keys()) if(!capturing.has(id)) captureStarts.delete(id);
+      // 按屏幕纵向先后绘制，靠下的队伍压在上方队伍之前。
+      drawn.sort((a,b)=>a.y-b.y).forEach(d=>unit(ctx,d.s,d.x,d.y,d.s.id===view.selectedId,d.motion));
       for(const fallen of game.fallenHeroes) {
         if(fallen.side==="enemy"&&!game.detected.player.has(fallen.pose.tile)) continue;
-        const progress=Math.min(1,Math.max(0,(view.animationTime-fallen.at)/1.2));
         const point=posePoint(fallen.pose);
         ctx.save();
         ctx.translate(point.x,point.y+11);
-        ctx.globalAlpha=1-progress;
-        if(!reducedMotion.matches) ctx.rotate(-progress*1.25);
-        ctx.scale(.33,.33);ctx.translate(-40,-94);
-        HeroArt.figure(ctx,fallen.type,fallen.side);
+        HeroArt.fallen(ctx,{type:fallen.type,side:fallen.side,age:view.animationTime-fallen.at,
+          facing:fallen.side==="player"?1:-1,reduced:reducedMotion.matches});
         ctx.restore();
       }
       paintShots(game,Math.max(game.time,view.animationTime));

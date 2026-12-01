@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雾林边境 · 中古多面体英雄</title>
+<style>
+  :root{
+    --bg:#101917; --card:#162120; --rule:#263732; --ink:#0c1411;
+    --text:#d8e2d6; --muted:#8fa49a; --accent:#c9a35f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{max-width:1180px;margin:4vh auto;padding:24px}
+  header{padding-bottom:18px;border-bottom:1px solid var(--rule)}
+  h1,h2{font-family:Georgia,"Songti SC",SimSun,serif;font-weight:500;margin:0;letter-spacing:.02em}
+  h1{font-size:clamp(26px,5vw,42px)}
+  .sub{color:var(--muted);margin:8px 0 0;max-width:760px}
+  .palette{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap}
+  .palette div{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+  .palette i{width:22px;height:22px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .bar{position:sticky;top:0;z-index:2;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;padding:14px 0;background:linear-gradient(var(--bg) 82%,transparent)}
+  .seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+  .seg button{font:inherit;color:var(--text);background:var(--card);border:0;border-right:1px solid var(--rule);padding:7px 15px;cursor:pointer}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--ink)}
+  .seg button:focus-visible,.scrub input:focus-visible{outline:2px solid #e6d09a;outline-offset:-2px}
+  .scrub{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;flex:1;min-width:220px}
+  .scrub input{flex:1;accent-color:var(--accent)}
+  .scrub output{font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+  #gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;margin:6px 0 22px}
+  article{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 12px 14px;position:relative;overflow:hidden}
+  article::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.5}
+  canvas{width:100%;height:auto;display:block;border-radius:6px}
+  article h2{font-size:19px;margin-top:10px}
+  article small{color:var(--muted);display:block;letter-spacing:.03em}
+  article p{margin:8px 0 0;font-size:13px;color:#b9c8bd;min-height:3.2em}
+  .field{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px}
+  .field h2,.notes h2{font-size:20px}
+  .field small{color:var(--muted)}
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:22px}
+  .notes section{border-top:1px solid var(--rule);padding-top:10px}
+  .notes ul{margin:8px 0 0;padding-left:18px;color:#b9c8bd;font-size:13.5px}
+  .notes li{margin:3px 0}
+  b{color:#e6d09a;font-weight:500}
+</style>
+
+<main>
+  <header>
+    <h1>雾林边境 · 中古多面体英雄</h1>
+    <p class="sub">真多面体体块搭建，固定左上主光逐面着色，换动作、转角度时明暗依然统一。阵营色只上罩袍、盾面、斗篷与旗帜，其余限定亚麻、皮革、钢铁、黄铜四类中性材质。人物不画五官，靠头饰与兵器的剪影区分职业。</p>
+    <div class="palette" id="palette"></div>
+  </header>
+
+  <nav class="bar" aria-label="预览控制">
+    <div class="seg" role="group" aria-label="动作" id="actions"></div>
+    <div class="seg" role="group" aria-label="阵营" id="sides"></div>
+    <div class="seg" role="group" aria-label="播放" id="play"></div>
+    <label class="scrub">时间轴 <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="动作时间"><output id="clock">0.00s</output></label>
+  </nav>
+
+  <section id="gallery" aria-label="英雄样稿"></section>
+
+  <section class="field" aria-label="实机比例">
+    <h2>实机比例</h2>
+    <small>直接调用游戏内的 HeroArt.squad() / fallen() / bolt() 绘制，与 map.js 共用精灵缓存和动作导演；按格子尺寸 46、俯视压缩 0.79 放大 1.25 倍显示。</small>
+    <canvas id="field" width="1120" height="250"></canvas>
+  </section>
+
+  <div class="notes" id="notes"></div>
+</main>
+
+<script src="hero-art.js"></script>
+<script>
+"use strict";
+const {TEAM, BASE, WALK, CAP, ATTACK_PERIOD, FORMATION, HEXV, camera, scene, pedestal, drawScene, captureMarks, tracePoly, rgba} = HeroArt.lab;
+const {min} = Math;
+/* ================================================================
+   10. 页面
+   ================================================================ */
+const HEROES = [
+  {kind:"warrior", name:"战士", gear:"锥形护鼻盔 · 八分色圆盾 · 阔剑", beats:{
+    idle:"半蹲举盾，剑尖斜指前上方，呼吸带动肩甲起伏。",
+    walk:"盾不离身，只摆持剑手，步伐沉稳。",
+    attack:"侧身举剑蓄力 0.32s → 斜劈 0.1s（拖出阵营色刀光）→ 收势回架。",
+    capture:"剑插入地、低头守望，长幡随进度沿旗杆升起；完成时拔剑高举。",
+    death:"受击闪白后仰 → 踉跄跪倒 → 侧卧；剑盾脱手落地，石化后碎为多面体碎片。"}},
+  {kind:"mage", name:"法师", gear:"宽檐尖帽 · 长袍白须 · 晶石长杖", beats:{
+    idle:"立杖于侧，晶石缓慢明灭，左手托于腹前。",
+    walk:"以杖代步，长袍下摆遮住步伐。",
+    attack:"举杖后仰聚光 → 前刺放出晶弹 → 命中处碎成三角光片。",
+    capture:"顿杖于地，脚下六角符环旋转，左手前举；完成时举杖迸光。",
+    death:"晶石熄灭、长杖倒地，人物跪倒侧卧后石化碎裂。"}},
+  {kind:"ranger", name:"游侠", gear:"带尾风帽 · 披肩箭袋 · 长弓", beats:{
+    idle:"弓垂于左侧，重心放松。",
+    walk:"持弓手稳住，空手大幅摆动，步子最轻快。",
+    attack:"侧转举弓搭箭 → 满弦停顿 0.2s → 撒放，弓弦回弹振动，箭矢带出拖尾。",
+    capture:"单膝跪地、立弓警戒，环顾四周；完成时起身举弓。",
+    death:"弓先脱手，人物跪倒侧卧，石化碎裂。"}},
+  {kind:"artisan", name:"匠人", gear:"毡帽 · 皮围裙 · 背插界桩 · 大锤", beats:{
+    idle:"大锤扛肩，左手叉腰，背后界桩露出肩头。",
+    walk:"扛锤前进，只摆左手。",
+    attack:"双手抡锤过顶 → 砸地 → 冲击波与碎石四溅。",
+    capture:"在身前立起界桩并连续敲击，桩体每锤下沉一截（对应匠人加速占领）；完成时扛锤举拳。",
+    death:"大锤坠地，人物跪倒侧卧，石化碎裂。"}}
+];
+const ACTIONS = [["idle","待命",2.8],["walk","行军",WALK*2],["attack","攻击",ATTACK_PERIOD],["capture","占领",CAP.dur],["death","阵亡",5]];
+const SWATCH = [["阵营色",()=>TEAM[state.side].team],["阵营深",()=>TEAM[state.side].teamD],["亚麻",()=>BASE.linen],["皮革",()=>BASE.leather],
+  ["钢",()=>BASE.steel],["锁甲",()=>BASE.mail],["黄铜",()=>BASE.brass],["木",()=>BASE.wood]];
+
+const query=new URLSearchParams(location.search);
+const state={
+  action: ACTIONS.some(a=>a[0]===query.get("a")) ? query.get("a") : "idle",
+  side: query.get("side")==="enemy" ? "enemy" : "player",
+  speed: query.get("slow") ? .3 : 1,
+  paused: query.has("t") || matchMedia("(prefers-reduced-motion: reduce)").matches,
+  spin: query.has("spin"), t: +query.get("t")||0, spinT: 0, dirty: true
+};
+const DPR=min(2,window.devicePixelRatio||1);
+const period=()=>ACTIONS.find(a=>a[0]===state.action)[2];
+
+function setupCanvas(c,w,h){ c.width=w*DPR; c.height=h*DPR; c.style.aspectRatio=w+"/"+h; return {c,ctx:c.getContext("2d"),w,h}; }
+const gallery=document.getElementById("gallery");
+const cards=HEROES.map(h=>{
+  const a=document.createElement("article");
+  a.innerHTML='<canvas></canvas><h2></h2><small></small><p></p>';
+  a.querySelector("h2").textContent=h.name; a.querySelector("small").textContent=h.gear;
+  gallery.append(a);
+  return {...setupCanvas(a.querySelector("canvas"),540,540), hero:h, note:a.querySelector("p")};
+});
+const field=setupCanvas(document.getElementById("field"),1120,230);
+
+function renderCard(card,t){
+  const {ctx,w,h}=card, k=card.hero.kind;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const g=ctx.createRadialGradient(w/2,h*.55,20,w/2,h*.55,w*.7);
+  g.addColorStop(0,"#22322d"); g.addColorStop(1,"#131c1a");
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  const cam=camera(w/2,h*.79,4.3);
+  const sc=scene(k,state.side,state.action,t,{x:0,z:0,yaw:.62+(state.spin?state.spinT*.55:0),scale:1,mirror:state.side==="enemy",soldiers:FORMATION});
+  pedestal(ctx,cam,state.side,sc.info);
+  drawScene(ctx,cam,sc,2.2,.7);
+}
+const TERRAIN={meadow:["#b3b887","#86946d","#59664e"],forest:["#809b7b","#607d6c","#3d5d52"],ridge:["#a4aa7f","#79885f","#566247"],
+  pond:["#9cb8a6","#628f88","#435f60"],swamp:["#7c8b5a","#657450","#465944"],mine:["#b09570","#917a5e","#65604b"]};
+const FIELD_TILES=[[-4,0,"forest"],[-3,0,"meadow"],[-2,0,"ridge"],[-1,0,"meadow"],[0,0,"mine"],[1,0,"meadow"],[2,0,"forest"],[3,0,"meadow"],[4,0,"pond"],
+  [-4,1,"swamp"],[-3,1,"meadow"],[-2,1,"forest"],[-1,1,"meadow"],[0,1,"ridge"],[1,1,"meadow"],[2,1,"swamp"],[3,1,"meadow"]];
+const FIELD_SQUADS=[[-3,"warrior"],[-1,"mage"],[1,"ranger"],[3,"artisan"]];
+/* 模拟地图传给 HeroArt 的状态：攻击按 1 秒交战结算循环，阵亡在对局中只保留 1.2 秒 */
+function inGame(kind,t){
+  const a=state.action, facing=state.side==="enemy"?-1:1;
+  const prog=Math.min(1,Math.max(0,(t-CAP.start)/(CAP.end-CAP.start)));
+  if(a==="walk") return {motion:{moving:true}};
+  if(a==="attack") return {motion:{strikeAge:t%1,engaged:true,target:{x:64*facing,y:0}}, bolt:kind==="mage"?(t%1)/.65:null};
+  if(a==="capture") return t<CAP.end ? {motion:{capture:prog,captureAge:t}, progress:prog} : {motion:{cheerAge:t-CAP.end}, done:t-CAP.end};
+  if(a==="death"){ const e=t-.45; if(e<0||t>4.4) return {motion:{}}; return e<1.2 ? {fallen:e} : {gone:true}; }
+  return {motion:{}};
+}
+function renderField(t){
+  const {ctx,w,h}=field, Z=1.25, size=46*Z, tilt=.79, ox=w/2, oy=84;
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle="#17221f"; ctx.fillRect(0,0,w,h);
+  const at=(q,r)=>[ox+(q+r/2)*size*Math.sqrt(3), oy+r*size*1.5*tilt];
+  const hexPts=(x,y,k=1)=>HEXV.map(([c,s])=>[x+c*size*.973*k, y+s*size*tilt*.973*k]);
+  const owned=new Set(state.action==="capture"?[]:FIELD_SQUADS.map(s=>s[0]+",0"));
+  for(const [q,r,kind] of FIELD_TILES){
+    const [x,y]=at(q,r), [light,mid,side]=TERRAIN[kind], P=hexPts(x,y);
+    ctx.beginPath(); tracePoly(ctx,P.map(([a,b])=>[a,b+7])); ctx.fillStyle="#283f34"; ctx.fill();
+    for(const i of [2,3]){ ctx.beginPath(); tracePoly(ctx,[P[i],P[i+1],[P[i+1][0],P[i+1][1]+6],[P[i][0],P[i][1]+6]]); ctx.fillStyle=i===2?side:"#415649"; ctx.fill(); }
+    const g=ctx.createLinearGradient(x-20*Z,y-31*Z,x+25*Z,y+33*Z); g.addColorStop(0,light); g.addColorStop(1,mid);
+    ctx.beginPath(); tracePoly(ctx,P); ctx.fillStyle=g; ctx.fill(); ctx.strokeStyle="#c9d0a250"; ctx.lineWidth=1; ctx.stroke();
+    if(owned.has(q+","+r)){
+      const T=TEAM[state.side];
+      ctx.beginPath(); tracePoly(ctx,hexPts(x,y,.94)); ctx.fillStyle=rgba(T.wash,.3); ctx.fill();
+      ctx.lineWidth=3; ctx.strokeStyle=T.edge; if(state.side==="enemy") ctx.setLineDash([9,4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  const facing=state.side==="enemy"?-1:1;
+  for(const [q,kind] of FIELD_SQUADS){
+    const [x,y]=at(q,0), m=inGame(kind,t);
+    if(m.progress!=null||m.done!=null) captureMarks(ctx,hexPts(x,y,.94),state.side,{progress:m.progress??-1,done:m.done??-1});
+    ctx.save(); ctx.translate(x,y+11*Z); ctx.scale(Z,Z);
+    ctx.fillStyle="#344b48"; ctx.beginPath(); ctx.ellipse(0,2,16,6,0,0,Math.PI*2); ctx.fill();
+    if(m.fallen!=null) HeroArt.fallen(ctx,{type:kind,side:state.side,age:m.fallen,facing});
+    else if(!m.gone) HeroArt.squad(ctx,{type:kind,side:state.side,count:4,facing,time:t,...m.motion});
+    if(m.bolt!=null) HeroArt.bolt(ctx,{x:0,y:-25},{x:64*facing,y:-19},m.bolt,state.side);
+    ctx.restore();
+  }
+  ctx.font="13px 'Segoe UI','Microsoft YaHei',sans-serif"; ctx.textAlign="center";
+  for(const [q,kind] of FIELD_SQUADS){
+    const [x]=at(q,0), label=HEROES.find(hh=>hh.kind===kind).name;
+    ctx.fillStyle="rgba(12,22,20,.75)"; ctx.beginPath(); ctx.roundRect(x-22,h-30,44,20,5); ctx.fill();
+    ctx.fillStyle="#e6d09a"; ctx.fillText(label,x,h-15.5);
+  }
+  ctx.textAlign="start";
+}
+
+function render(){
+  state.dirty=false;
+  const t=state.t;
+  cards.forEach(c=>{ if(c.visible!==false) renderCard(c,t); });
+  if(field.visible!==false) renderField(t);
+  scrub.value=String(Math.round(t/period()*1000));
+  clock.value=t.toFixed(2)+"s";
+}
+function refreshText(){
+  cards.forEach(c=>c.note.textContent=c.hero.beats[state.action]);
+  document.getElementById("palette").innerHTML=SWATCH.map(([n,f])=>'<div><i style="background:'+f()+'"></i>'+n+'</div>').join("");
+}
+function buttons(id, items, isOn, onPick){
+  const host=document.getElementById(id);
+  host.innerHTML="";
+  items.forEach(([key,label])=>{
+    const b=document.createElement("button"); b.type="button"; b.textContent=label;
+    b.setAttribute("aria-pressed",String(isOn(key)));
+    b.onclick=()=>{ onPick(key); host.querySelectorAll("button").forEach((x,i)=>x.setAttribute("aria-pressed",String(isOn(items[i][0])))); refreshText(); render(); };
+    host.append(b);
+  });
+}
+const scrub=document.getElementById("scrub"), clock=document.getElementById("clock");
+buttons("actions", ACTIONS, k=>state.action===k, k=>{ state.action=k; state.t=0; });
+buttons("sides", [["player","我方"],["enemy","敌方"]], k=>state.side===k, k=>{ state.side=k; });
+buttons("play", [["pause","暂停"],["slow","慢放 0.3×"],["spin","转台"]],
+  k=>k==="pause"?state.paused:k==="slow"?state.speed<1:state.spin,
+  k=>{ if(k==="pause") state.paused=!state.paused; else if(k==="slow") state.speed=state.speed<1?1:.3; else state.spin=!state.spin; });
+scrub.addEventListener("input",()=>{
+  state.paused=true; state.t=+scrub.value/1000*period();
+  document.querySelector("#play button").setAttribute("aria-pressed","true"); render();
+});
+if("IntersectionObserver" in window){
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ const tgt=[...cards,field].find(c=>c.c===e.target); if(tgt){ tgt.visible=e.isIntersecting; state.dirty=true; } }));
+  cards.forEach(c=>io.observe(c.c)); io.observe(field.c);
+}
+document.getElementById("notes").innerHTML=[
+  ["造型",["头、躯干、四肢都是 4～8 棱的车削体或方台，不做曲面与五官。",
+    "职业靠头饰轮廓区分：锥盔、尖帽、尾帽、毡帽；兵器做得偏大，34px 高时仍能读出剑盾、法杖、长弓、大锤。",
+    "小兵统一铁壶盔加长矛，与英雄拉开体量差。"]],
+  ["色彩",["每个面只填一个颜色：按主光方向在“暗—基—亮”三档之间插值，暗部偏冷、亮部偏暖。",
+    "阵营色只出现在罩袍、盾面、斗篷、旗幡上，切换敌我只换这两种颜色，其余材质两边共用。",
+    "脚下逐渐压暗、头部最亮，缩小后视线先落在头饰与兵器上。"]],
+  ["动作节奏",["攻击统一为 预备（约 0.3s）→ 出手（0.1s）→ 收势，出手帧用快出缓收的缓动。",
+    "占领：0.3～0.6s 立起长幡；进度驱动横杆沿旗杆上升、地块描边逐段点亮；完成时地块闪白、光点上升、英雄亮相。",
+    "阵亡：受击闪白 → 跪倒 → 侧卧，兵器按松手瞬间的姿态翻倒落地 → 石化 → 每个面向自身中心收缩碎裂。"]],
+  ["接入游戏",["模型、动作与渲染都在 hero-art.js：地图调用 HeroArt.squad() / fallen() / bolt()，界面肖像来自 HeroArt.portrait()，本页也直接加载同一文件。",
+    "交战每 1 秒结算一次，攻击压缩为 1 秒一轮并让命中帧对准结算；占领进度取 tile.progress；阵亡压缩进对局保留的 1.2 秒。",
+    "单位本体按动作帧缓存为精灵（最多 320 张），刀光、箭矢、晶弹、旗幡等每帧直接绘制。"]]
+].map(([h,items])=>'<section><h2>'+h+'</h2><ul>'+items.map(i=>"<li>"+i+"</li>").join("")+'</ul></section>').join("");
+
+refreshText();
+let last=performance.now();
+function frame(now){
+  const dt=min(.1,(now-last)/1000); last=now;
+  if(!state.paused){ state.t=(state.t+dt*state.speed)%period(); if(state.spin) state.spinT+=dt*state.speed; state.dirty=true; }
+  if(state.dirty) render();
+  requestAnimationFrame(frame);
+}
+render();
+requestAnimationFrame(frame);
+</script>
+</html>
